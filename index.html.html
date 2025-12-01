@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV Maker Pro - Final Version</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root { --primary: #1e40af; --secondary: #16a34a; }
+        body { font-family: 'Tajawal', sans-serif; background: #f3f4f6; margin: 0; overflow: hidden; height: 100vh; }
+        html[dir="ltr"] body { font-family: sans-serif; }
+
+        /* احترام المسافات والأسطر */
+        .preserve-lines { white-space: pre-wrap; word-wrap: break-word; }
+
+        /* الناف بار */
+        .navbar { height: 60px; background: white; border-bottom: 1px solid #ddd; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 50; }
+
+        /* الأقسام */
+        .view-section { display: none; width: 100%; height: calc(100vh - 60px); }
+        .view-section.active { display: flex; }
+
+        /* صفحة البداية */
+        #landing-page { flex-direction: column; align-items: center; justify-content: center; background: #f8fafc; }
+        .template-card {
+            width: 160px; height: 220px; background: white; border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); cursor: pointer; border: 3px solid transparent; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0.7; transition: 0.3s;
+        }
+        .template-card.active { border-color: var(--secondary); opacity: 1; transform: scale(1.05); }
+
+        /* المحرر */
+        #app-container { flex-direction: row; }
+        .control-panel { width: 400px; background: white; border-inline-end: 1px solid #ddd; display: flex; flex-direction: column; z-index: 10; height: 100%; }
+        .preview-area { flex: 1; background: #525252; padding: 40px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 30px; }
+
+        /* الورقة A4 */
+        .a4-page {
+            width: 210mm; height: 297mm; background: white; 
+            box-shadow: 0 0 20px rgba(0,0,0,0.5); position: relative;
+            overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box;
+            margin-bottom: 20px; padding: 0;
+        }
+        .page-content { width: 100%; padding: 20mm; flex: 1; display: flex; flex-direction: column; }
+
+        /* تنسيقات الصورة */
+        .cv-img { object-fit: cover; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .img-circle { border-radius: 50%; }
+        .img-rounded { border-radius: 15px; }
+        .img-square { border-radius: 0; }
+
+        /* القوالب */
+        .template-modern .cv-header { background: var(--primary); color: white; padding: 30px; margin: -20mm -20mm 20px -20mm; display: flex; justify-content: space-between; align-items: center; }
+        .template-classic .cv-header { border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
+        
+        .section-title { font-weight: 800; font-size: 1.2rem; margin: 15px 0 10px; border-bottom: 2px solid #eee; padding-bottom: 5px; color: #333; }
+        .template-modern .section-title { color: var(--primary); border-color: var(--primary); }
+
+        /* الطباعة */
+        @media print {
+            body { background: white; height: auto; overflow: visible; }
+            .navbar, .control-panel, #landing-page, .modal-overlay, #admin-dashboard { display: none !important; }
+            #app-container { display: block !important; width: 100%; height: auto; }
+            .preview-area { background: white; padding: 0; margin: 0; width: 100%; height: auto; display: block; overflow: visible; }
+            .a4-page { margin: 0 !important; box-shadow: none !important; page-break-after: always; width: 100%; height: 297mm; }
+            .a4-page:last-child { page-break-after: auto; }
+            @page { margin: 0; size: A4; }
+        }
+
+        /* المودال */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 100; display: none; align-items: center; justify-content: center; }
+        .modal-box { background: white; padding: 30px; border-radius: 12px; width: 90%; max-width: 400px; position: relative; text-align: center; }
+        .close-modal { position: absolute; top: 10px; right: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <!-- Nav -->
+    <nav class="navbar">
+        <div class="font-extrabold text-xl text-blue-800 flex items-center gap-2"><i class="fa-solid fa-file-contract"></i> CV Maker</div>
+        <div class="flex gap-3">
+            <button onclick="toggleLang()" class="border px-2 py-1 rounded hover:bg-gray-100 text-sm font-bold"><i class="fa-solid fa-globe"></i> <span id="lang-btn">En</span></button>
+            <div id="auth-box">
+                <button onclick="openModal('login-modal')" class="text-gray-600 hover:text-blue-600 font-bold text-sm" data-key="login">دخول</button>
+            </div>
+            <div id="user-box" class="hidden items-center gap-2">
+                <span class="text-sm font-bold">User</span>
+                <button onclick="logout()" class="text-red-500 text-xs font-bold" data-key="logout">خروج</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Landing -->
+    <div id="landing-page" class="view-section active">
+        <h1 class="text-3xl font-bold mb-8 text-gray-800" data-key="chooseTemplate">اختر القالب</h1>
+        <div class="flex gap-6 mb-8 flex-wrap justify-center">
+            <div class="template-card active" onclick="selectTemplate('classic', this)">
+                <div class="w-20 h-28 border bg-white mb-2"></div>
+                <span data-key="classic" class="font-bold text-gray-700">كلاسيكي</span>
+            </div>
+            <div class="template-card" onclick="selectTemplate('modern', this)">
+                <div class="w-20 h-28 border bg-white mb-2 border-t-8 border-blue-800"></div>
+                <span data-key="modern" class="font-bold text-gray-700">حديث</span>
+            </div>
+        </div>
+        <button onclick="goToApp()" class="bg-green-600 text-white px-8 py-3 rounded-full text-lg font-bold shadow hover:bg-green-700 transition" data-key="createBtn">
+            ابدأ الآن
+        </button>
+    </div>
+
+    <!-- App -->
+    <div id="app-container" class="view-section">
+        <div class="control-panel">
+            <div class="p-4 border-b bg-gray-50 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <button onclick="showView('landing-page')" class="text-gray-500"><i class="fa-solid fa-arrow-right rtl:rotate-180"></i></button>
+                    <h2 class="font-bold" data-key="details">البيانات</h2>
+                </div>
+                <button onclick="analyzeATS()" class="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs font-bold border border-purple-200">ATS</button>
+            </div>
+            
+            <div class="overflow-y-auto flex-1 p-4 space-y-4">
+                
+                <!-- قسم الصورة الشخصية (تمت إعادته) -->
+                <div class="bg-blue-50 p-3 rounded border border-blue-100">
+                    <label class="block text-sm font-bold mb-2 text-blue-800">الصورة الشخصية</label>
+                    <div class="flex items-center gap-2 mb-2">
+                        <label class="cursor-pointer bg-white border border-blue-200 text-blue-600 px-3 py-1 rounded text-sm hover:bg-blue-50 font-bold flex-1 text-center">
+                            <i class="fa-solid fa-upload"></i> رفع
+                            <input type="file" hidden accept="image/*" onchange="loadImage(this)">
+                        </label>
+                        <button onclick="cv.imgSrc=null; render()" class="text-red-500 bg-white border border-red-200 px-2 py-1 rounded hover:bg-red-50">×</button>
+                    </div>
+                    <div class="flex justify-between gap-1 mb-2">
+                        <button onclick="cv.imgShape='img-circle'; render()" class="bg-white border p-1 rounded hover:bg-gray-100 text-xs flex-1">دائري</button>
+                        <button onclick="cv.imgShape='img-rounded'; render()" class="bg-white border p-1 rounded hover:bg-gray-100 text-xs flex-1">حواف</button>
+                        <button onclick="cv.imgShape='img-square'; render()" class="bg-white border p-1 rounded hover:bg-gray-100 text-xs flex-1">مربع</button>
+                    </div>
+                    <input type="range" min="80" max="160" value="110" class="w-full accent-blue-600" oninput="cv.imgSize=this.value; render()">
+                </div>
+
+                <!-- البيانات النصية -->
+                <input id="inp-name" class="w-full p-2 border rounded" placeholder="الاسم الكامل" oninput="render()">
+                <input id="inp-job" class="w-full p-2 border rounded" placeholder="المسمى الوظيفي" oninput="render()">
+                <div class="flex gap-2">
+                    <input id="inp-phone" class="w-1/2 p-2 border rounded" placeholder="Phone" oninput="render()">
+                    <input id="inp-email" class="w-1/2 p-2 border rounded" placeholder="Email" oninput="render()">
+                </div>
+                <textarea id="inp-summary" class="w-full p-2 border rounded h-24" placeholder="النبذة... (اضغط Enter لسطر جديد)" oninput="render()"></textarea>
+
+                <div class="border-t pt-2">
+                    <div class="flex justify-between mb-2">
+                        <span class="font-bold text-sm" data-key="exp">الخبرات</span>
+                        <button onclick="addExp()" class="text-blue-600 text-xs font-bold">+ إضافة</button>
+                    </div>
+                    <!-- حاوية الخبرات -->
+                    <div id="exp-inputs" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t bg-gray-50">
+                <button onclick="checkPaywall()" class="w-full bg-gray-900 text-white py-3 rounded font-bold hover:bg-black" data-key="downloadPDF">
+                    <i class="fa-solid fa-download"></i> تحميل PDF
+                </button>
+            </div>
+        </div>
+
+        <div class="preview-area">
+            <div id="pages-container" class="w-full flex flex-col items-center gap-6"></div>
+        </div>
+    </div>
+
+    <!-- Admin & Modals -->
+    <div id="admin-dashboard" class="view-section">
+        <div class="flex justify-between mb-6">
+            <h1 class="text-2xl font-bold">Admin Dashboard</h1>
+            <button onclick="showView('landing-page')" class="bg-gray-300 px-3 py-1 rounded font-bold">Exit</button>
+        </div>
+        <div class="bg-white p-4 rounded shadow text-center w-64">
+            <div class="text-3xl font-bold text-green-600">50K SAR</div>
+            <div class="text-gray-500">Revenue</div>
+        </div>
+    </div>
+
+    <div id="paywall-modal" class="modal-overlay">
+        <div class="modal-box">
+            <button onclick="closeModal('paywall-modal')" class="close-modal">✕</button>
+            <div class="text-4xl text-yellow-500 mb-2"><i class="fa-solid fa-crown"></i></div>
+            <h2 class="text-xl font-bold mb-2">ادفع للمتابعة</h2>
+            <button onclick="simulatePayment()" class="w-full bg-green-600 text-white py-2 rounded font-bold">ادفع 30 ريال</button>
+        </div>
+    </div>
+
+    <div id="ats-modal" class="modal-overlay">
+        <div class="modal-box">
+            <button onclick="closeModal('ats-modal')" class="close-modal">✕</button>
+            <h2 class="text-xl font-bold mb-4">ATS Score</h2>
+            <div id="ats-result" class="text-4xl font-bold text-purple-600 mb-2">0%</div>
+        </div>
+    </div>
+
+    <div id="login-modal" class="modal-overlay">
+        <div class="modal-box">
+            <button onclick="closeModal('login-modal')" class="close-modal">✕</button>
+            <h2 class="text-xl font-bold mb-4">Login</h2>
+            <input type="text" id="login-user" class="w-full border p-2 rounded mb-2" placeholder="User">
+            <button onclick="loginUser()" class="w-full bg-blue-600 text-white py-2 rounded font-bold mb-2">Login</button>
+            <button onclick="loginAdmin()" class="w-full bg-gray-800 text-white py-2 rounded text-xs">Admin Login</button>
+        </div>
+    </div>
+
+    <script>
+        const dict = {
+            ar: { login:"دخول", logout:"خروج", chooseTemplate:"اختر القالب", classic:"كلاسيكي", modern:"حديث", createBtn:"ابدأ الآن", details:"البيانات", exp:"الخبرات", downloadPDF:"تحميل PDF" },
+            en: { login:"Login", logout:"Logout", chooseTemplate:"Choose Template", classic:"Classic", modern:"Modern", createBtn:"Start Now", details:"Details", exp:"Experience", downloadPDF:"Download PDF" }
+        };
+
+        let lang = 'ar';
+        let template = 'classic';
+        let cv = { 
+            exps: [],
+            imgSrc: null,
+            imgSize: 110,
+            imgShape: 'img-circle'
+        };
+        let downloads = parseInt(localStorage.getItem('dl_count')||0);
+        let paid = localStorage.getItem('is_paid')==='true';
+
+        // --- Core ---
+        function toggleLang() {
+            lang = lang==='ar'?'en':'ar';
+            document.documentElement.dir = lang==='ar'?'rtl':'ltr';
+            document.getElementById('lang-btn').innerText = lang==='ar'?'En':'عربي';
+            document.querySelectorAll('[data-key]').forEach(el => el.innerText = dict[lang][el.getAttribute('data-key')] || el.innerText);
+            render();
+        }
+        function showView(id) { document.querySelectorAll('.view-section').forEach(e => e.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+        function goToApp() { showView('app-container'); render(); }
+        function selectTemplate(t, el) { template = t; document.querySelectorAll('.template-card').forEach(c=>c.classList.remove('active')); el.classList.add('active'); }
+
+        // --- Image Logic ---
+        function loadImage(input) {
+            if(input.files[0]) {
+                const r = new FileReader();
+                r.onload = e => { cv.imgSrc = e.target.result; render(); };
+                r.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // --- Content & Input Logic (FIXED) ---
+        function addExp() { 
+            // 1. نضيف عنصر فارغ للمصفوفة
+            cv.exps.push({id: Date.now(), t:'', c:''}); 
+            // 2. نعيد رسم الحقول، ونضمن أن القيم القديمة موجودة
+            renderInps(); 
+            // 3. نعيد رسم المعاينة
+            render(); 
+        }
+
+        // تحديث البيانات في المصفوفة مباشرة
+        function updateExpData(index, field, value) {
+            cv.exps[index][field] = value;
+            render(); // تحديث المعاينة فقط، لا نعيد رسم الحقول لكي لا نفقد التركيز (Focus)
+        }
+
+        function deleteExp(index) {
+            cv.exps.splice(index, 1);
+            renderInps();
+            render();
+        }
+
+        function renderInps() {
+            // هنا السر: نضع value="${e.t}" لنضمن ظهور النص المحفوظ
+            document.getElementById('exp-inputs').innerHTML = cv.exps.map((e,i) => `
+                <div class="bg-gray-100 p-2 rounded mb-2 relative group">
+                    <button onclick="deleteExp(${i})" class="absolute top-2 left-2 text-red-500 text-xs font-bold opacity-50 hover:opacity-100">X</button>
+                    <input class="w-full mb-1 border p-1 text-sm rounded" placeholder="المسمى الوظيفي" 
+                           value="${e.t || ''}" oninput="updateExpData(${i}, 't', this.value)">
+                    <input class="w-full border p-1 text-sm rounded" placeholder="جهة العمل" 
+                           value="${e.c || ''}" oninput="updateExpData(${i}, 'c', this.value)">
+                </div>
+            `).join('');
+        }
+
+
+        // --- Render Engine (Preview) ---
+        function render() {
+            const container = document.getElementById('pages-container');
+            container.innerHTML = ''; 
+            
+            const name = document.getElementById('inp-name').value || (lang=='ar'?'الاسم':'Name');
+            const job = document.getElementById('inp-job').value || (lang=='ar'?'المسمى':'Job');
+            const phone = document.getElementById('inp-phone').value;
+            const email = document.getElementById('inp-email').value;
+            const summary = document.getElementById('inp-summary').value;
+
+            let blocks = [];
+
+            // 1. Header Block
+            let headerHTML = '';
+            const imgHTML = cv.imgSrc ? `<img src="${cv.imgSrc}" class="cv-img ${cv.imgShape}" style="width:${cv.imgSize}px; height:${cv.imgSize}px;">` : '';
+            
+            if(template === 'modern') {
+                headerHTML = `
+                    <div class="cv-header">
+                        <div>
+                            <h1 class="text-3xl font-bold mb-1">${name}</h1>
+                            <h2 class="text-lg opacity-90">${job}</h2>
+                            <div class="text-sm opacity-90 mt-2 flex gap-4"><span>${phone}</span><span>${email}</span></div>
+                        </div>
+                        ${imgHTML}
+                    </div>`;
+            } else {
+                headerHTML = `
+                    <div class="cv-header">
+                        <div><h1 class="text-3xl font-bold text-gray-800">${name}</h1><h2 class="text-lg text-blue-700">${job}</h2></div>
+                        <div class="flex flex-col items-end">
+                            ${imgHTML}
+                            <div class="text-sm text-gray-600 mt-2 text-left"><div>${phone}</div><div>${email}</div></div>
+                        </div>
+                    </div>`;
+            }
+            blocks.push({ html: headerHTML, type: 'header' });
+
+            // 2. Summary Block
+            if(summary) {
+                const lbl = lang=='ar'?'النبذة':'Summary';
+                blocks.push({ html: `<div class="section-title">${lbl}</div><div class="preserve-lines text-gray-700 text-sm">${summary}</div>` });
+            }
+
+            // 3. Experience Blocks
+            if(cv.exps.length > 0) {
+                const lbl = lang=='ar'?'الخبرات':'Experience';
+                blocks.push({ html: `<div class="section-title">${lbl}</div>` });
+                cv.exps.forEach(e => {
+                    blocks.push({ html: `<div class="mb-3"><div class="font-bold">${e.t||''}</div><div class="text-sm text-blue-600">${e.c||''}</div></div>` });
+                });
+            }
+
+            // Pagination Logic
+            const MAX_HEIGHT = 960; 
+            let currentPage = createPage();
+            container.appendChild(currentPage);
+            let contentBox = currentPage.querySelector('.page-content');
+            let currentH = 0;
+
+            blocks.forEach(block => {
+                let div = document.createElement('div');
+                div.innerHTML = block.html;
+                contentBox.appendChild(div);
+                let h = div.offsetHeight;
+
+                if (currentH + h > MAX_HEIGHT && block.type !== 'header') {
+                    contentBox.removeChild(div);
+                    currentPage = createPage();
+                    container.appendChild(currentPage);
+                    contentBox = currentPage.querySelector('.page-content');
+                    currentH = 0;
+                    contentBox.appendChild(div);
+                }
+                currentH += h;
+            });
+        }
+
+        function createPage() {
+            let p = document.createElement('div');
+            p.className = `a4-page template-${template}`;
+            p.innerHTML = `<div class="page-content"></div>`;
+            return p;
+        }
+
+        // --- Helpers ---
+        function checkPaywall() {
+            if(paid) { window.print(); return; }
+            if(downloads === 0) {
+                downloads++; localStorage.setItem('dl_count', downloads);
+                alert(lang==='ar'?'التحميل الأول مجاني':'First download free');
+                window.print();
+            } else { openModal('paywall-modal'); }
+        }
+        function simulatePayment() { paid = true; localStorage.setItem('is_paid','true'); closeModal('paywall-modal'); window.print(); }
+        function analyzeATS() { document.getElementById('ats-result').innerText = Math.floor(Math.random()*40+60)+'%'; openModal('ats-modal'); }
+        function loginUser() { document.getElementById('auth-box').classList.add('hidden'); document.getElementById('user-box').classList.remove('hidden'); document.getElementById('user-box').classList.add('flex'); closeModal('login-modal'); }
+        function loginAdmin() { closeModal('login-modal'); showView('admin-dashboard'); }
+        function logout() { document.getElementById('auth-box').classList.remove('hidden'); document.getElementById('user-box').classList.add('hidden'); document.getElementById('user-box').classList.remove('flex'); }
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        render();
+    </script>
+</body>
+</html>
